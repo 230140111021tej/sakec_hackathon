@@ -13,7 +13,7 @@ The design is implemented using Verilog and tested on FPGA hardware.
 
 ## Folder Structure
 - Codes  
-  - Data_Path : Contains datapath modules  
+  - Data_Path : Contains datapath modules. 
   - Control_Path : Contains control logic modules  
 - Images : Contains block diagrams and results  
 - Testbench : Simulation test files  
@@ -32,5 +32,15 @@ The design is implemented using Verilog and tested on FPGA hardware.
 ## Applications
 - Motor control systems  
 - Embedded systems  
-- Industrial automation  
+- Industrial automation
+
+## Architecture of Data_path vs Control_path
+<img width="1228" height="868" alt="Control_Path vs Data_Path" src="https://github.com/user-attachments/assets/f1f1edf9-133d-4919-85e3-88c97551ec86" />
+
+## Flowchart of Control_path
+<img width="987" height="701" alt="Control_Path" src="https://github.com/user-attachments/assets/5e1cc413-4fc0-47c3-bf53-3f1ca77ae00e" />
+
+## Flowchart of Data_path
+<img width="1237" height="868" alt="Data_Path" src="https://github.com/user-attachments/assets/e605b477-2fc6-4394-b443-ce34505aefc1" />
+
 
