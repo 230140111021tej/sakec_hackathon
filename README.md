@@ -43,4 +43,13 @@ The design is implemented using Verilog and tested on FPGA hardware.
 ## Flowchart of Data_path
 <img width="1237" height="868" alt="Data_Path" src="https://github.com/user-attachments/assets/e605b477-2fc6-4394-b443-ce34505aefc1" />
 
+##  FPGA Implementation Proof (Vivado)
 
+### Design Runs (Synthesis + Implementation complete)
+![Design Runs](Images/design_runs.png)
+
+### Timing Summary
+![Timing Report](Images/Timing_report.png)
+
+### Power Summary
+![Power Report](Images/Power_report.png)
