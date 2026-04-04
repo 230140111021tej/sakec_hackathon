@@ -1,172 +1,147 @@
 `timescale 1ns/1ps
-
 module motor_control_tb;
 
-/////////////////////////////////////////////////
-// Signals
-/////////////////////////////////////////////////
-
-reg clk;
-reg rst;
-
-reg start;
-reg emergency_stop;
-reg overcurrent;
-
+reg clk, rst, start;
+reg emergency_stop, overcurrent;
 reg [15:0] sw;
-
 wire fault_flag;
-
 wire pwm_a_high, pwm_a_low;
 wire pwm_b_high, pwm_b_low;
 wire pwm_c_high, pwm_c_low;
+wire system_on, pwm_debug, fault_debug;
 
-/////////////////////////////////////////////////
-// DUT
-/////////////////////////////////////////////////
-
-motor_control_top dut(
+motor_control_top uut(
     .clk(clk),
     .rst(rst),
-
     .start(start),
     .emergency_stop(emergency_stop),
     .overcurrent(overcurrent),
-
     .sw(sw),
-
     .fault_flag(fault_flag),
-
     .pwm_a_high(pwm_a_high),
     .pwm_a_low(pwm_a_low),
     .pwm_b_high(pwm_b_high),
     .pwm_b_low(pwm_b_low),
     .pwm_c_high(pwm_c_high),
-    .pwm_c_low(pwm_c_low)
+    .pwm_c_low(pwm_c_low),
+    .system_on(system_on),
+    .pwm_debug(pwm_debug),
+    .fault_debug(fault_debug)
 );
 
-/////////////////////////////////////////////////
-// Clock
-/////////////////////////////////////////////////
+// 100 MHz clock
+initial clk = 0;
+always #5 clk = ~clk;
 
 initial begin
-    clk = 0;
-    forever #5 clk = ~clk;
+    
+    // PHASE 1: RESET - hold long enough (20 cycles)
+    
+    rst          = 1;
+    start        = 0;
+    emergency_stop = 0;
+    overcurrent  = 0;
+    sw           = 16'h0000;  
+
+    repeat(20) @(posedge clk);
+    @(negedge clk);
+    rst = 0;
+
+   
+    // PHASE 2: START
+    
+    repeat(10) @(posedge clk);
+    start = 1;
+    repeat(5) @(posedge clk);  
+    start = 0;
+
+   
+    // PHASE 3: LOW DUTY - sw[7:0]=20 (0x14)
+   
+    repeat(10) @(posedge clk);
+    sw = 16'h0014;
+    repeat(500) @(posedge clk);  
+    
+    // PHASE 4: MEDIUM DUTY - sw[7:0]=100 (0x64)
+    
+    sw = 16'h0064;
+    repeat(800) @(posedge clk);
+
+    
+    // PHASE 5: HIGH DUTY - sw[7:0]=200 (0xC8)
+    
+    sw = 16'h00C8;
+    repeat(800) @(posedge clk);
+
+   
+    // PHASE 6: DEMO MODE ON - sw[11]=1 → freq=3000
+    
+    sw = 16'h08C8;
+    repeat(1000) @(posedge clk);
+
+    // Demo OFF
+    sw = 16'h00C8;
+    repeat(500) @(posedge clk);
+
+    
+    // PHASE 7: DEADTIME TEST - sw[14]=1 → deadtime=20
+    
+    sw = 16'h40C8;
+    repeat(400) @(posedge clk);
+    sw = 16'h00C8;
+    repeat(400) @(posedge clk);
+
+    
+    // PHASE 8: EMERGENCY STOP
+    
+    emergency_stop = 1;
+    repeat(30) @(posedge clk);
+    emergency_stop = 0;
+    repeat(100) @(posedge clk);
+
+    
+    // PHASE 9: OVERCURRENT
+    
+    overcurrent = 1;
+    repeat(30) @(posedge clk);
+    overcurrent = 0;
+    repeat(100) @(posedge clk);
+
+    
+    // PHASE 10: RESET → CLEAR FAULT
+    
+    rst = 1;
+    repeat(20) @(posedge clk);
+    @(negedge clk);
+    rst = 0;
+
+    
+    // PHASE 11: RESTART AFTER FAULT
+    
+    repeat(10) @(posedge clk);
+    sw    = 16'h0000;
+    start = 1;
+    repeat(5) @(posedge clk);
+    start = 0;
+    sw = 16'h0096;           // duty=150
+    repeat(800) @(posedge clk);
+
+    $display("Simulation complete.");
+    $finish;
 end
 
-/////////////////////////////////////////////////
-// Dump
-/////////////////////////////////////////////////
+// Timeout watchdog - stops runaway simulation
+initial begin
+    #500000;
+    $display("TIMEOUT - simulation stopped at 500us");
+    $finish;
+end
 
 initial begin
-    $dumpfile("motor_control.vcd");
+    $dumpfile("motor_control_tb.vcd");
     $dumpvars(0, motor_control_tb);
 end
 
-/////////////////////////////////////////////////
-// Monitor
-/////////////////////////////////////////////////
-
-initial begin
-    $monitor("T=%0t | START=%b | FAULT=%b | PWM_A=%b",
-        $time, start, fault_flag, pwm_a_high);
-end
-
-/////////////////////////////////////////////////
-// TEST SEQUENCE
-/////////////////////////////////////////////////
-
-initial begin
-
-// Initial state
-rst = 1;
-start = 1;             // inactive (IMPORTANT)
-emergency_stop = 1;
-overcurrent = 1;
-sw = 0;
-
-#20;
-rst = 0;
-
-/////////////////////////////////////////////////
-// LOAD CONFIGURATION
-/////////////////////////////////////////////////
-
-sw[15] = 1;       // write_enable
-
-sw[7:0] = 8'd100; // duty
-
-#10;
-sw[15] = 0;
-
-/////////////////////////////////////////////////
-// START MOTOR
-/////////////////////////////////////////////////
-
-start = 0;    // ACTIVE (IMPORTANT)
-#300;
-
-/////////////////////////////////////////////////
-// CHANGE DUTY
-/////////////////////////////////////////////////
-
-sw[15] = 1;
-sw[7:0] = 8'd200;
-#10;
-sw[15] = 0;
-
-#300;
-
-/////////////////////////////////////////////////
-// FAULT: OVERCURRENT
-/////////////////////////////////////////////////
-
-overcurrent = 0;   // ACTIVE fault
-#100;
-
-overcurrent = 1;   // release fault
-
-/////////////////////////////////////////////////
-// CLEAR FAULT USING RESET
-/////////////////////////////////////////////////
-
-rst = 1;
-#20;
-rst = 0;
-
-#200;
-
-/////////////////////////////////////////////////
-// RESTART MOTOR
-/////////////////////////////////////////////////
-
-start = 0;
-#50;
-start = 1;
-
-#300;
-
-/////////////////////////////////////////////////
-// EMERGENCY STOP
-/////////////////////////////////////////////////
-
-emergency_stop = 0;
-#100;
-
-emergency_stop = 1;
-
-/////////////////////////////////////////////////
-// CLEAR AGAIN
-/////////////////////////////////////////////////
-
-rst = 1;
-#20;
-rst = 0;
-
-#200;
-
-$finish;
-
-end
-
 endmodule
+
+
