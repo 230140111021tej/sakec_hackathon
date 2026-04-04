@@ -1,20 +1,17 @@
-module sync_block (
-    input  wire clk,
-    input  wire rst,
-    input  wire async_in,
-    output reg  sync_out
+module sync_block(
+    input clk, rst, async_in,
+    output reg sync_out
 );
 
-reg sync_ff1;
+reg ff1;
 
 always @(posedge clk or posedge rst) begin
     if (rst) begin
-        sync_ff1 <= 1'b0;
-        sync_out <= 1'b0;
-    end
-    else begin
-        sync_ff1 <= async_in;
-        sync_out <= sync_ff1;
+        ff1 <= 0;
+        sync_out <= 0;
+    end else begin
+        ff1 <= async_in;
+        sync_out <= ff1;
     end
 end
 
