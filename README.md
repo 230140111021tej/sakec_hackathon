@@ -91,7 +91,16 @@ Also included:
 Codes/
   Motor_Control_Top
   Control_path/
+    Control_Fsm
+    Protection_Unit
+    Sync_Block
   Data_path/
+    PWM_Engine
+    Register_Bank
+    Sub_Modules/
+      Compare_Logic
+      Deadtime_Block
+      PWM_Counter
 Constraints_Files/
 Images/
 Testbench
