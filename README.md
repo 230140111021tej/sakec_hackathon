@@ -45,7 +45,7 @@ The design is organized into a **Control Path** (enable + safety) and a **Data P
 These images help reviewers understand the design quickly:
 
 ### Control vs Data Path Overview
-![Control vs Data Path](Images/data_path_vs_control_path.jpeg)
+![Control vs Data Path](Images/Control_Path vs Data_Path.png)
 
 ### Data Path — PWM Generation Chain
 ![Data Path](Images/data_path.jpeg)
