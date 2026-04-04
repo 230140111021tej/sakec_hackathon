@@ -1,203 +1,160 @@
+`timescale 1ns / 1ps
 module motor_control_top #(
     parameter WIDTH = 12
 )(
     input  wire clk,
     input  wire rst,
-
     input  wire start,
     input  wire emergency_stop,
     input  wire overcurrent,
-
     input  wire [15:0] sw,
-
     output wire fault_flag,
-
+    // PWM outputs
     output wire pwm_a_high,
     output wire pwm_a_low,
     output wire pwm_b_high,
     output wire pwm_b_low,
     output wire pwm_c_high,
-    output wire pwm_c_low
+    output wire pwm_c_low,
+    // DEBUG LEDs
+    output wire system_on,
+    output wire pwm_debug,
+    output wire fault_debug
 );
 
-/////////////////////////////////////////////////
-// Derived Inputs (FPGA Friendly)
-/////////////////////////////////////////////////
+// DEMO MODE - sw[11]=1 → freq=3000, else 500
 
-wire write_enable;
-
-// Better resolution duty (0–255)
-wire [WIDTH-1:0] duty_a_in;
-wire [WIDTH-1:0] duty_b_in;
-wire [WIDTH-1:0] duty_c_in;
-
-// PWM settings
 wire [WIDTH-1:0] freq_in;
+assign freq_in = sw[11] ? 12'd4000 : 12'd1000;
+
+
+// DEADTIME - sw[14]=1 → deadtime=20, else 5
+
 wire [WIDTH-1:0] deadtime_in;
-
-// ✔ Duty control (same for all phases for clear demo)
-assign duty_a_in = {4'b0, sw[7:0]};
-assign duty_b_in = {4'b0, sw[7:0]};
-assign duty_c_in = {4'b0, sw[7:0]};
-
-// ✔ IMPORTANT: Valid frequency (VISIBLE PWM)
-assign freq_in = 12'd3000;
-
-// ✔ Deadtime
 assign deadtime_in = sw[14] ? 12'd20 : 12'd5;
+// PRESCALER - makes PWM human-eye visible
+// Divides 100MHz down so LED duty is visible
+// Without this LEDs just glow at fixed brightness
 
-// ✔ Always load config (simplifies demo)
-assign write_enable = 1'b1;
+reg [16:0] prescaler;
+reg slow_clk;
 
-/////////////////////////////////////////////////
-// Internal Signals
-/////////////////////////////////////////////////
+always @(posedge clk or posedge rst) begin
+    if (rst) begin
+        prescaler <= 0;
+        slow_clk  <= 0;
+    end else begin
+        if (prescaler >= 17'd99999) begin  // 100MHz/100000 = 1kHz tick
+            prescaler <= 0;
+            slow_clk  <= ~slow_clk;
+        end else
+            prescaler <= prescaler + 1;
+    end
+end
 
-wire [WIDTH-1:0] duty_a;
-wire [WIDTH-1:0] duty_b;
-wire [WIDTH-1:0] duty_c;
+// SYNC BLOCKS
 
-wire [WIDTH-1:0] freq_div;
-wire [WIDTH-1:0] deadtime;
+wire start_sync, estop_sync, overcurrent_sync;
+sync_block s1(clk, rst, start,          start_sync);
+sync_block s2(clk, rst, emergency_stop, estop_sync);
+sync_block s3(clk, rst, overcurrent,    overcurrent_sync);
 
-wire control_reg;
+
+// START LATCH
+// clears when fault fires so restart
+//           works cleanly after rst
+
 wire fault_flag_internal;
+reg start_latched;
+always @(posedge clk or posedge rst) begin
+    if (rst)
+        start_latched <= 0;
+    else if (fault_flag_internal)
+        start_latched <= 0;   // drop latch on fault
+    else if (start_sync)
+        start_latched <= 1;
+end
 
-wire fsm_pwm_enable;
+// SAFE START - duty ramp
+
+wire [19:0] duty_target;
+assign duty_target = ({12'b0, sw[7:0]} * {8'b0, freq_in}) >> 8;
+
+reg [WIDTH-1:0] duty_ramp;
+always @(posedge clk or posedge rst) begin
+    if (rst)
+        duty_ramp <= 0;
+    else if (!start_latched) begin          
+        duty_ramp <= 0;
+    end else begin
+        if (duty_ramp < duty_target[WIDTH-1:0])
+            duty_ramp <= duty_ramp + 1;
+        else if (duty_ramp > duty_target[WIDTH-1:0])
+            duty_ramp <= duty_ramp - 1;
+    end
+end
+
+wire [WIDTH-1:0] duty_a_in = duty_ramp;
+wire [WIDTH-1:0] duty_b_in = duty_ramp;
+wire [WIDTH-1:0] duty_c_in = duty_ramp;
+
+// REGISTER BANK
+wire [WIDTH-1:0] duty_a, duty_b, duty_c;
+wire [WIDTH-1:0] freq_div, deadtime;
+wire control_reg;
+register_bank #(WIDTH) rb(
+    clk, rst, 1'b1,
+    duty_a_in, duty_b_in, duty_c_in,
+    freq_in, deadtime_in,
+    start_latched,
+    duty_a, duty_b, duty_c,
+    freq_div, deadtime,
+    control_reg
+);
+
+// PROTECTION UNIT
+
 wire fault_detect;
-wire pwm_enable;
-
-wire start_sync;
-wire estop_sync;
-wire overcurrent_sync;
-
-/////////////////////////////////////////////////
-// Synchronizers (NO inversion)
-/////////////////////////////////////////////////
-
-sync_block sync_start(
-    .clk(clk),
-    .rst(rst),
-    .async_in(start),
-    .sync_out(start_sync)
+protection_unit pu(
+    clk, rst,
+    overcurrent_sync,
+    estop_sync,
+    control_reg,
+    fault_detect
 );
 
-sync_block sync_estop(
-    .clk(clk),
-    .rst(rst),
-    .async_in(emergency_stop),
-    .sync_out(estop_sync)
+// CONTROL FSM
+
+wire pwm_enable_fsm;
+control_fsm fsm(
+    clk, rst,
+    start_latched,
+    fault_detect,
+    pwm_enable_fsm,
+    fault_flag_internal
 );
-
-sync_block sync_overcurrent(
-    .clk(clk),
-    .rst(rst),
-    .async_in(overcurrent),
-    .sync_out(overcurrent_sync)
-);
-
-/////////////////////////////////////////////////
-// Register Bank
-/////////////////////////////////////////////////
-
-register_bank #(
-    .WIDTH(WIDTH)
-) reg_bank_inst(
-
-    .clk(clk),
-    .rst(rst),
-
-    .write_enable(write_enable),
-
-    .duty_a_in(duty_a_in),
-    .duty_b_in(duty_b_in),
-    .duty_c_in(duty_c_in),
-
-    .freq_in(freq_in),
-    .deadtime_in(deadtime_in),
-
-    // ✔ Always enabled
-    .control_in(1'b1),
-
-    .duty_a(duty_a),
-    .duty_b(duty_b),
-    .duty_c(duty_c),
-
-    .freq_div(freq_div),
-    .deadtime(deadtime),
-
-    .control_reg(control_reg)
-);
-
-/////////////////////////////////////////////////
-// Protection Unit
-/////////////////////////////////////////////////
-
-protection_unit protection_inst(
-
-    .clk(clk),
-    .rst(rst),
-
-    .overcurrent(overcurrent_sync),
-    .emergency_stop(estop_sync),
-    .system_enable(control_reg),
-
-    .fault_detect(fault_detect)
-
-);
-
-/////////////////////////////////////////////////
-// Control FSM (always running for demo)
-/////////////////////////////////////////////////
-
-control_fsm fsm_inst(
-
-    .clk(clk),
-    .rst(rst),
-
-    // ✔ Force start (removes button dependency)
-    .start(1'b1),
-    .fault_detect(fault_detect),
-
-    .pwm_enable(fsm_pwm_enable),
-    .fault_flag(fault_flag_internal)
-
-);
-
 assign fault_flag = fault_flag_internal;
 
-/////////////////////////////////////////////////
-// Enable Logic
-/////////////////////////////////////////////////
+// PWM ENABLE GATE
 
-assign pwm_enable = fsm_pwm_enable & ~fault_detect;
+wire pwm_enable = pwm_enable_fsm & ~fault_detect;
 
-/////////////////////////////////////////////////
-// PWM Engine
-/////////////////////////////////////////////////
 
-pwm_engine #(
-    .WIDTH(WIDTH)
-) pwm_engine_inst(
+// PWM ENGINE
 
-    .clk(clk),
-    .rst(rst),
-    .enable(pwm_enable),
-
-    .freq_div(freq_div),
-    .deadtime(deadtime),
-
-    .duty_a(duty_a),
-    .duty_b(duty_b),
-    .duty_c(duty_c),
-
-    .pwm_a_high(pwm_a_high),
-    .pwm_a_low(pwm_a_low),
-    .pwm_b_high(pwm_b_high),
-    .pwm_b_low(pwm_b_low),
-    .pwm_c_high(pwm_c_high),
-    .pwm_c_low(pwm_c_low)
-
+pwm_engine #(WIDTH) pe(
+    clk, rst, pwm_enable,
+    freq_div, deadtime,
+    duty_a, duty_b, duty_c,
+    pwm_a_high, pwm_a_low,
+    pwm_b_high, pwm_b_low,
+    pwm_c_high, pwm_c_low
 );
+
+// DEBUG OUTPUTS
+
+assign system_on   = start_latched;
+assign pwm_debug   = pwm_enable;
+assign fault_debug = fault_detect;
 
 endmodule
