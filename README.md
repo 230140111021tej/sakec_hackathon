@@ -46,34 +46,6 @@ The design was verified through **behavioral simulation in Vivado XSim** and suc
 
 ---
 
-## System Architecture
-
-```
-                    ┌─────────────────────────────────────────────┐
-                    │           motor_control_top                  │
-                    │                                              │
-  sw[11] ──────────►│ freq_in (500 or 3000)                       │
-  sw[14] ──────────►│ deadtime_in (5 or 20)                       │
-                    │                                              │
-  start ───────────►│ sync_block ──► start_latched                │
-  emergency_stop ──►│ sync_block ──► estop_sync                   │
-  overcurrent ─────►│ sync_block ──► overcurrent_sync             │
-                    │                                              │
-  sw[7:0] ─────────►│ duty_ramp (safe start) ──► register_bank   │
-                    │                                              │
-                    │ protection_unit ──► fault_detect            │
-                    │ control_fsm    ──► pwm_enable               │
-                    │                                              │
-                    │ pwm_engine                                   │
-                    │   ├── pwm_counter                           │
-                    │   ├── compare_logic                         │
-                    │   └── deadtime_block (×3)                   │
-                    │                                              │
-                    └─────────────────────────────────────────────┘
-                         │         │         │
-                    Phase A    Phase B    Phase C
-                   (H + L)    (H + L)    (H + L)
-```
 
 ---
 
@@ -94,17 +66,7 @@ Monitors `overcurrent` and `emergency_stop` signals. Latches `fault_detect` HIGH
 ### `control_fsm`
 3-state FSM: `IDLE → RUN → FAULT`. Fully registered (single clocked `always` block). Generates `pwm_enable` and `fault_flag`. Fault state holds until reset.
 
-```
-     rst                fault_detect
-      │                      │
-   ┌──▼──┐   start      ┌────▼────┐
-   │ IDLE ├────────────► │  RUN   │
-   └──────┘              └────┬───┘
-      ▲                       │ fault_detect
-      │         rst           ▼
-      └─────────────────┌──FAULT──┐
-                        └─────────┘
-```
+
 
 ### `pwm_engine`
 Wraps `pwm_counter`, `compare_logic`, and three `deadtime_block` instances for phases A, B, C.
@@ -118,26 +80,6 @@ Pure combinational: `pwm_x_raw = (counter < duty_x)`. Generates raw PWM before d
 ### `deadtime_block`
 Inserts a programmable deadtime gap between high and low transitions to prevent shoot-through in H-bridge drivers.
 
----
-
-##  PWM Signal Flow
-
-```
-sw[7:0] ──► duty_ramp (ramps ±1/cycle) ──► duty_a/b/c
-                                               │
-freq_in ──────────────────────────────────────►│
-                                               ▼
-                                        pwm_counter (0 → freq_div)
-                                               │
-                                        compare_logic
-                                        (counter < duty?)
-                                               │
-                                        deadtime_block
-                                        (insert gap on transition)
-                                               │
-                                    ┌──────────┴──────────┐
-                                 pwm_high              pwm_low
-                              (goes HIGH first)   (delayed by deadtime)
 ```
 
 **Duty cycle formula:**
