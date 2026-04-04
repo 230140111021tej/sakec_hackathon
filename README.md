@@ -26,6 +26,15 @@ Real motor drives (BLDC/PMSM/AC) require **deterministic PWM timing** plus **har
 
 ---
 
+## FPGA Hardware Demo (Video)
+A short hardware demo video (FPGA run) is available here:
+
+- **FPGA Demo Folder (Google Drive):** https://drive.google.com/drive/folders/13KKaeJRcdZNS7lTbdTgg7lg7CIwy7mvR?usp=sharing
+
+**What to look for in the demo:** PWM activity on outputs/LEDs during RUN, and immediate PWM shutdown + fault indication when emergency stop or overcurrent is triggered.
+
+---
+
 ## Architecture (Control Path vs Data Path)
 The design is split into a **Control Path** (safety + enable sequencing) and a **Data Path** (PWM generation).
 
