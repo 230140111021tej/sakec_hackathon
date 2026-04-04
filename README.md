@@ -1,59 +1,84 @@
 # 3‑Phase Motor Control IP Core (Verilog) — PWM + Deadtime + Protection (FPGA‑Demo Ready)
 
-A fully synthesizable **3‑phase PWM Motor Control IP** written in **Verilog HDL**, built as a hackathon MVP for industrial/automotive motor-drive subsystems. The core generates complementary PWM for phases **A/B/C**, adds **deadtime** to prevent shoot‑through, and includes **hardware protection** (overcurrent + emergency stop) that safely gates PWM OFF and raises a fault.
+A fully synthesizable **3‑phase PWM Motor Control IP** written in **Verilog HDL**, built as a hackathon MVP for industrial/automotive motor-drive subsystems. The core generates complementary PWM for phases **A/B/C**, adds **deadtime** to prevent shoot‑through, and includes **hardware protection** (**overcurrent** + **emergency stop**) that safely gates PWM OFF and raises a fault.
 
 ---
 
 ## What you get (Outputs)
-This IP produces **six PWM gate-drive signals** suitable for driving a 3‑phase inverter stage (through external gate drivers):
+This IP produces **six PWM gate‑drive signals** suitable for a 3‑phase inverter (via external gate drivers):
 
-- `pwm_a_high`, `pwm_a_low`
-- `pwm_b_high`, `pwm_b_low`
-- `pwm_c_high`, `pwm_c_low`
+- Phase A: `pwm_a_high`, `pwm_a_low`  
+- Phase B: `pwm_b_high`, `pwm_b_low`  
+- Phase C: `pwm_c_high`, `pwm_c_low`
 
-**Key behavior**
-- **Complementary switching** per phase (high/low never overlap)
-- **Deadtime insertion** between high↔low transitions to avoid shoot‑through
-- **Fault response**: on `overcurrent` or `emergency_stop`, PWM is **immediately disabled** and `fault_flag` is asserted (with debug visibility)
+**Expected behavior**
+- **Complementary switching** per phase (high/low outputs are never ON at the same time).
+- **Deadtime insertion** between transitions to prevent shoot‑through in half‑bridge power stages.
+- **Fault response**: on `overcurrent` or `emergency_stop`, PWM is **immediately disabled** and `fault_flag` indicates FAULT state.
 
 ---
 
 ## Why this is useful in the real world
-Motor inverters (BLDC/PMSM/AC drives) need **precise PWM timing** and **strict safety behavior**:
-- **Deadtime** is essential to protect power MOSFET/IGBT legs from cross‑conduction.
-- **Fast fault gating** (e-stop/overcurrent) is a core safety requirement in industrial and automotive systems.
-- A hardware IP approach gives **deterministic timing**, low CPU load, and is a strong base for future additions (bus interface, current loops, FOC, etc.).
+Real motor drives (BLDC/PMSM/AC) require **deterministic PWM timing** plus **hard safety gating**:
+- Deadtime prevents destructive cross‑conduction in MOSFET/IGBT inverter legs.
+- Hardware fault handling is faster and more reliable than software-only protection.
+- This IP is a clean base to extend toward **closed-loop control** (current/speed loops, FOC) and **standard register buses** (AXI‑Lite/APB).
 
 ---
 
-## Architecture (at a glance)
-The design is organized into a **Control Path** (enable + safety) and a **Data Path** (PWM generation):
+## Architecture (Control Path vs Data Path)
+The design is split into a **Control Path** (safety + enable sequencing) and a **Data Path** (PWM generation).
 
-- **Control Path**
-  - `sync_block`: 2‑FF synchronizers for async inputs (`start`, `emergency_stop`, `overcurrent`)
-  - `protection_unit`: detects/latched faults
-  - `control_fsm`: `IDLE → RUN → FAULT` state machine
-  - PWM is gated via: `pwm_enable = pwm_enable_fsm & ~fault_detect`
-
-- **Data Path**
-  - `register_bank`: holds duty/freq/deadtime/control
-  - `pwm_engine`: counter + compare + deadtime blocks (three phases)
-
----
-
-## Diagrams / Proof (Images)
-These images help reviewers understand the design quickly:
-
-### Control vs Data Path Overview
 ![Control vs Data Path](Images/Control_Path_vs_Data_Path.png)
 
-### Data Path — PWM Generation Chain
-![Data Path](Images/Data_Path.png)
+**What this diagram conveys:** The Control Path decides *when PWM is allowed to run* (start/stop/fault), while the Data Path generates the actual phase PWM waveforms when enabled. This separation keeps safety logic simple, testable, and independent from the PWM timing chain.
 
-### Control Path — FSM + Protection
+---
+
+## Control Path (Synchronization + Protection + FSM)
+The Control Path ensures asynchronous inputs are safe, faults are handled deterministically, and PWM enable is glitch‑free.
+
 ![Control Path](Images/Control_Path.png)
 
-> Tip: Keep these images updated when you modify the RTL—reviewers will trust the repo more.
+**What this diagram conveys:** External signals (buttons/fault inputs) are synchronized to the clock domain, protection logic raises `fault_detect`, and the FSM transitions `IDLE → RUN → FAULT`. The output `pwm_enable` is only asserted in RUN and is deasserted immediately on a detected fault.
+
+---
+
+## Data Path (Registering + PWM Engine + Deadtime)
+The Data Path converts configuration (duty/freq/deadtime) into three complementary PWM phase pairs.
+
+![Data Path](Images/Data_Path.png)
+
+**What this diagram conveys:** Config registers feed a PWM engine that counts up to a programmable period, compares the counter against duty reference for each phase, and then applies deadtime logic to create safe complementary high/low outputs.
+
+---
+
+## FPGA Proof (Vivado Artifacts)
+These screenshots provide implementation proof (synthesis/implementation completion and quality metrics).
+
+### Design Runs
+![Design Runs](Images/design_runs.png)
+
+**What this shows:** The project successfully completes synthesis and implementation, indicating the RTL is valid and implementable on FPGA.
+
+### Timing Report
+![Timing Report](Images/Timing_report.png)
+
+**What this shows:** Setup/hold timing margins (WNS/WHS) that demonstrate the design meets timing at the chosen clock constraints.
+
+### Power Report
+![Power Report](Images/power_report.png)
+
+**What this shows:** Estimated on‑chip power for the implemented design; useful for validating feasibility in resource/power constrained FPGA targets.
+
+---
+
+## Simulation / Verification (Waveform)
+A testbench is included to validate start, PWM behavior, duty/frequency updates, and fault response.
+
+![Testbench Waveform](Images/Testbench%20Waveform.png)
+
+**What this shows:** The waveform should clearly demonstrate (1) PWM outputs toggling when enabled, (2) complementary behavior with deadtime, and (3) PWM being forced OFF when `overcurrent` or `emergency_stop` is asserted.
 
 ---
 
@@ -68,25 +93,22 @@ These images help reviewers understand the design quickly:
 - `sw[15:0]` (demo controls)
 
 ### Debug Outputs (helpful on FPGA LEDs)
-- `system_on`  → start latched / system running
-- `pwm_debug`  → PWM enable after safety gating
+- `system_on` → start latched / system running
+- `pwm_debug` → PWM enable after safety gating
 - `fault_debug` → raw fault detect (protection layer)
 - `fault_flag` → FSM fault indication
 
 ---
 
-## Demo Controls (from RTL)
-From the current top-level integration:
+## Demo Controls (from RTL integration)
 - `sw[7:0]` sets the **duty command** (mapped into a duty target)
 - `sw[11]` selects **PWM frequency preset** (demo mode)
 - `sw[14]` selects **deadtime preset**
-
-Also included:
-- **Safe-start duty ramp**: duty smoothly moves toward the target instead of stepping (reduces sudden torque/current surges in real motor systems).
+- Includes **safe‑start duty ramp** (smoothly approaches the target duty to reduce sudden current/torque steps).
 
 ---
 
-## Repository Layout
+## Repository Structure
 ```
 Codes/
   Motor_Control_Top
@@ -102,37 +124,26 @@ Codes/
       Deadtime_Block
       PWM_Counter
 Constraints_Files/
+  basys3_constraints.xdc
 Images/
+  Control_Path.png
+  Control_Path_vs_Data_Path.png
+  Data_Path.png
+  Testbench Waveform.png
+  Timing_report.png
+  design_runs.png
+  power_report.png
 Testbench
-README.md
 ```
 
-> Note: Some files may intentionally have **no `.v` extension** (still valid Verilog modules when compiled explicitly).
+> Note: Some RTL modules may intentionally have **no `.v` extension**. They are still Verilog modules and compile correctly when explicitly included.
 
 ---
 
-## Quick Simulation (Icarus Verilog)
-> You may need to list files explicitly depending on extensions and folder structure.
-
-```sh
-iverilog -g2012 -o sim.out \
-  Codes/Motor_Control_Top \
-  Codes/Control_path/* \
-  Codes/Data_path/* \
-  Codes/Data_path/Sub_Modules/* \
-  Testbench
-
-vvp sim.out
-# If VCD dumping is enabled in the testbench:
-# gtkwave *.vcd
-```
-
----
-
-## Roadmap (nice next steps)
+## Roadmap (Next Enhancements)
 - Add a standard register interface (**AXI‑Lite / APB / Wishbone**) instead of demo switches
 - Add sticky fault codes + explicit fault clear sequencing
-- Add motor-control algorithms (current loop / speed loop / FOC) on top of this timing + safety base
+- Extend toward motor-control algorithms (current/speed loops, FOC) using this PWM + safety base
 
 ---
 
