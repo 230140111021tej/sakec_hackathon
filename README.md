@@ -48,10 +48,10 @@ These images help reviewers understand the design quickly:
 ![Control vs Data Path](Images/Control_Path_vs_Data_Path.png)
 
 ### Data Path — PWM Generation Chain
-![Data Path](Images/data_path.jpeg)
+![Data Path](Images/Data_Path.png)
 
 ### Control Path — FSM + Protection
-![Control Path](Images/control_path.jpeg)
+![Control Path](Images/Control_Path.png)
 
 > Tip: Keep these images updated when you modify the RTL—reviewers will trust the repo more.
 
