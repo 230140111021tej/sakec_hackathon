@@ -199,10 +199,30 @@ You can also follow the video steps here:
 
 ---
 
-## Roadmap (Next Enhancements)
-- Add a standard register interface (**AXI‑Lite / APB / Wishbone**) instead of demo switches
-- Add sticky fault codes + explicit fault clear sequencing
-- Extend toward motor-control algorithms (current/speed loops, FOC) using this PWM + safety base
+## ASIC / PD Flow Plan (Next Phase — Open‑Source SKY130)
+
+Current status: RTL verified + FPGA demo done.  
+If we qualify for tapeout, we will take the same Verilog and run an open‑source ASIC flow on SKY130.
+
+**Plan**
+- Make a clean ASIC top wrapper + pin list and add clock constraints (SDC)
+- Synthesize RTL to a gate‑level netlist
+- Run PD: floorplan → placement → CTS → routing
+- Run checks: timing (STA) + DRC + LVS, iterate until clean
+
+**Deliverables**
+- Final GDS, gate‑level netlist, and summary reports (timing + DRC/LVS clean logs)
+
+---
+
+## Future Roadmap (Motor Control IP — planned enhancements)
+
+These are planned improvements after the current MVP (not implemented yet):
+
+- **Sensorless control strategy:** implement back‑EMF based position/speed estimation by adding an estimator/observer block and validating in simulation.
+- **Torque estimation algorithm:** compute torque using a simple motor model (from current/speed signals) and expose it via debug/register output.
+- **Closed‑loop control architecture:** add PI control (feedback loop) that updates PWM duty automatically to regulate speed/torque.
+- **Fault detection and handling:** extend faults (more types), add fault latch + fault codes, and implement safe clear/restart logic.
 
 ---
 
