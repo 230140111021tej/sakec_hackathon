@@ -153,8 +153,7 @@ Testbench
 
 ## Replicating the Simulation (VS Code + Icarus Verilog + GTKWave)
 
-This simulation flow was tested using **Visual Studio Code (VS Code)** with **Icarus Verilog** for compilation/simulation and **GTKWave** for waveform viewing.  
-The output waveform is generated as a **VCD file** and opened in **GTKWave**.
+This simulation flow was tested using **Visual Studio Code (VS Code)** with **Icarus Verilog** for compilation/simulation and **GTKWave** for waveform viewing. The output waveform is generated as a **VCD file** and opened in **GTKWave**.
 
 ### Step 1 — Create a single RTL file (`main.v`)
 The RTL is split across multiple modules under `Codes/` (some may not have a `.v` extension). To make the run reproducible:
@@ -170,8 +169,19 @@ The RTL is split across multiple modules under `Codes/` (some may not have a `.v
 
 ### Step 2 — Create the testbench file (`tb.v`)
 1. Create a new file named **`tb.v`** in the same directory.
-2. Copy the **testbench content** from the repository’s `Testbench` file into `tb.v`.
-3. Ensure VCD dumping is enabled in the testbench, for example:
+2. **MANDATORY:** Add this as the **very first line** of `tb.v`:
+   ```verilog
+   `include "main.v"
+   ```
+   This is required so the testbench can “see” all RTL module definitions.
+
+   If you rename `main.v` to something else (example: `rtl_all.v`), you must update the include line to match:
+   ```verilog
+   `include "rtl_all.v"
+   ```
+   If you don’t do this, Icarus Verilog will fail with errors like **“Unknown module type …”** / **“module not found”**.
+3. Copy the **testbench content** from the repository’s `Testbench` file into `tb.v` (below the include line).
+4. Ensure VCD dumping is enabled in the testbench, for example:
    - `$dumpfile("motor_control_tb.vcd");`
    - `$dumpvars(0, motor_control_tb);`
 
@@ -183,6 +193,10 @@ iverilog -o tb.vvp tb.v main.v
 vvp tb.vvp
 gtkwave motor_control_tb.vcd
 ```
+
+### Video Walkthrough (Simulation + Waveform View)
+You can also follow the video steps here:
+- https://drive.google.com/drive/folders/13KKaeJRcdZNS7lTbdTgg7lg7CIwy7mvR?usp=sharing
 
 ---
 
