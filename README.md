@@ -101,7 +101,7 @@ A testbench is included to validate start, PWM behavior, duty/frequency updates,
 ### Main Inputs (demo-style)
 - `clk`, `rst`
 - `start`, `emergency_stop`, `overcurrent`
-- `sw[15:0]` (demo controls)
+- `sw[7:0]` (demo controls)
 
 ### Debug Outputs (helpful on FPGA LEDs)
 - `system_on` → start latched / system running
@@ -114,7 +114,6 @@ A testbench is included to validate start, PWM behavior, duty/frequency updates,
 ## Demo Controls (from RTL integration)
 - `sw[7:0]` sets the **duty command** (mapped into a duty target)
 - `sw[11]` selects **PWM frequency preset** (demo mode)
-- `sw[14]` selects **deadtime preset**
 - Includes **safe‑start duty ramp** (smoothly approaches the target duty to reduce sudden current/torque steps).
 
 ---
