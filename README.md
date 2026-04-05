@@ -1,10 +1,10 @@
-# 3‑Phase Motor Control IP Core (Verilog) — PWM + Deadtime + Protection (FPGA‑Demo Ready)
+# 3‑Phase Motor Control IP Core (Verilog) — PWM + Deadtime + Protection 
 
 A fully synthesizable **3‑phase PWM Motor Control IP** written in **Verilog HDL**, built as a hackathon MVP for industrial/automotive motor-drive subsystems. The core generates complementary PWM for phases **A/B/C**, adds **deadtime** to prevent shoot‑through, and includes **hardware protection** (**overcurrent** + **emergency stop**) that safely gates PWM OFF and raises a fault.
 
 ---
 
-## What you get (Outputs)
+## Outputs
 This IP produces **six PWM gate‑drive signals** suitable for a 3‑phase inverter (via external gate drivers):
 
 - Phase A: `pwm_a_high`, `pwm_a_low`  
