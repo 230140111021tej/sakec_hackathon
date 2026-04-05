@@ -182,6 +182,7 @@ Open the VS Code terminal (`Terminal → New Terminal`) and run the following co
 iverilog -o tb.vvp tb.v main.v
 vvp tb.vvp
 gtkwave motor_control_tb.vcd
+```
 
 ---
 
