@@ -151,6 +151,40 @@ Testbench
 
 ---
 
+## Replicating the Simulation (VS Code + Icarus Verilog + GTKWave)
+
+This simulation flow was tested using **Visual Studio Code (VS Code)** with **Icarus Verilog** for compilation/simulation and **GTKWave** for waveform viewing.  
+The output waveform is generated as a **VCD file** and opened in **GTKWave**.
+
+### Step 1 — Create a single RTL file (`main.v`)
+The RTL is split across multiple modules under `Codes/` (some may not have a `.v` extension). To make the run reproducible:
+
+1. Create a new file named **`main.v`** in your working directory (VS Code).
+2. Copy/paste **all Verilog modules** from the repository’s `Codes/` folder into `main.v`, including:
+   - `Codes/Motor_Control_Top`
+   - `Codes/Control_path/*`
+   - `Codes/Data_path/*`
+   - `Codes/Data_path/Sub_Modules/*`
+
+> Tip: If compilation complains about missing definitions, paste lower-level modules first and `motor_control_top` last.
+
+### Step 2 — Create the testbench file (`tb.v`)
+1. Create a new file named **`tb.v`** in the same directory.
+2. Copy the **testbench content** from the repository’s `Testbench` file into `tb.v`.
+3. Ensure VCD dumping is enabled in the testbench, for example:
+   - `$dumpfile("motor_control_tb.vcd");`
+   - `$dumpvars(0, motor_control_tb);`
+
+### Step 3 — Compile + Run + View Waveforms (VS Code Terminal)
+Open the VS Code terminal (`Terminal → New Terminal`) and run the following commands **in order**:
+
+```sh
+iverilog -o tb.vvp tb.v main.v
+vvp tb.vvp
+gtkwave motor_control_tb.vcd
+
+---
+
 ## Roadmap (Next Enhancements)
 - Add a standard register interface (**AXI‑Lite / APB / Wishbone**) instead of demo switches
 - Add sticky fault codes + explicit fault clear sequencing
