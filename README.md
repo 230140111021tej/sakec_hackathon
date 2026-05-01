@@ -1,4 +1,4 @@
-# Team Name: ANALOG
+# Team Name: WIZARD
 
 # 3‑Phase Motor Control IP Core (Verilog) — PWM + Deadtime + Protection 
 
